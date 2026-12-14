@@ -4,11 +4,21 @@
   "framework": "vite",
   "installCommand": "npm ci",
   "devCommand": "npm run dev",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/", "has": [{ "type": "query", "key": "lang", "value": "(?<lang>zh|ja)" }], "destination": "/:lang", "permanent": true },
+    { "source": "/:page(articles|faq|privacy|terms|commercial-transactions)", "has": [{ "type": "query", "key": "lang", "value": "(?<lang>zh|ja)" }], "destination": "/:lang/:page", "permanent": true },
+    { "source": "/article/:slug", "has": [{ "type": "query", "key": "lang", "value": "(?<lang>zh|ja)" }], "destination": "/:lang/article/:slug", "permanent": true }
+  ],
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/myspy", "destination": "/spa.html" },
+    { "source": "/create", "destination": "/spa.html" },
+    { "source": "/auth", "destination": "/spa.html" },
+    { "source": "/auth/magic", "destination": "/spa.html" },
+    { "source": "/tools", "destination": "/spa.html" },
+    { "source": "/maintenance", "destination": "/spa.html" },
+    { "source": "/service-unavailable", "destination": "/spa.html" }
   ],
   "headers": [
     {

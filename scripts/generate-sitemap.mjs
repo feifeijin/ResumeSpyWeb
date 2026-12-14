@@ -6,8 +6,9 @@
  *   - Static public routes
  *   - Article slugs from src/articles/articles.ts (read as text, not imported)
  *
- * Each canonical URL appears once in <loc>. Locale variants are emitted
- * only as <xhtml:link rel="alternate" hreflang="..."/> on that single entry.
+ * Every locale variant is its own <url> (English at the bare path, others
+ * under /zh/… and /ja/…), and each entry lists all variants as
+ * <xhtml:link rel="alternate" hreflang="..."/> — Google's recommended form.
  *
  * Usage:
  *   node scripts/generate-sitemap.mjs
@@ -63,13 +64,12 @@ function extractSlugs() {
 // ── Build locale-aware URL ─────────────────────────────────────────────────
 
 /**
- * The default locale lives at the bare path; other locales use a `?lang=`
- * query (matches how vue-i18n stores the locale in this SPA).
+ * The default locale lives at the bare path; other locales get a path
+ * prefix. Mirrors localePath() in src/utils/locale-path.ts.
  */
 function urlFor(path, locale) {
-  const base = `${BASE_URL}${path}`
-  if (locale === DEFAULT_LOCALE) return base
-  return `${base}${path.includes('?') ? '&' : '?'}lang=${locale}`
+  if (locale === DEFAULT_LOCALE) return `${BASE_URL}${path}`
+  return `${BASE_URL}/${locale}${path === '/' ? '' : path}`
 }
 
 // ── XML helpers ────────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ function buildAlternates(path) {
     hreflang: LOCALE_HREFLANG[locale],
     href: urlFor(path, locale),
   }))
-  alternates.push({ hreflang: 'x-default', href: `${BASE_URL}${path}` })
+  alternates.push({ hreflang: 'x-default', href: urlFor(path, DEFAULT_LOCALE) })
   return alternates
 }
 
@@ -114,29 +114,24 @@ const slugs = extractSlugs()
 
 const entries = []
 
-for (const route of STATIC_ROUTES) {
-  entries.push(
-    urlEntry({
-      loc: `${BASE_URL}${route.path}`,
-      lastmod: today,
-      changefreq: route.changefreq,
-      priority: route.priority,
-      alternates: buildAlternates(route.path),
-    }),
-  )
-}
+const pages = [
+  ...STATIC_ROUTES,
+  ...slugs.map((slug) => ({ path: `/article/${slug}`, changefreq: 'monthly', priority: '0.7' })),
+]
 
-for (const slug of slugs) {
-  const path = `/article/${slug}`
-  entries.push(
-    urlEntry({
-      loc: `${BASE_URL}${path}`,
-      lastmod: today,
-      changefreq: 'monthly',
-      priority: '0.7',
-      alternates: buildAlternates(path),
-    }),
-  )
+for (const page of pages) {
+  const alternates = buildAlternates(page.path)
+  for (const locale of LOCALES) {
+    entries.push(
+      urlEntry({
+        loc: urlFor(page.path, locale),
+        lastmod: today,
+        changefreq: page.changefreq,
+        priority: page.priority,
+        alternates,
+      }),
+    )
+  }
 }
 
 const xml = [

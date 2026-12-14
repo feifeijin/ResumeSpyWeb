@@ -1,4 +1,5 @@
 import { createI18n } from 'vue-i18n'
+import { PREFIXED_LOCALES } from '@/utils/locale-path'
 
 /**
  * Auto-discover all locale files via Vite's glob import.
@@ -6,10 +7,9 @@ import { createI18n } from 'vue-i18n'
  * To add a new language: drop `src/locales/fr.json` (with a `_meta.nativeName` key)
  * and it will be picked up automatically — no code changes required.
  */
-const localeModules = import.meta.glob<{ default: Record<string, unknown> }>(
-  './locales/*.json',
-  { eager: true },
-)
+const localeModules = import.meta.glob<{ default: Record<string, unknown> }>('./locales/*.json', {
+  eager: true,
+})
 
 // Build the messages map: { en: {...}, zh: {...}, ja: {...}, ... }
 const messages = Object.fromEntries(
@@ -36,19 +36,23 @@ export const localeDisplayNames: Record<string, string> = Object.fromEntries(
 
 /**
  * Language detection priority:
- *   1. ?lang= URL query parameter (set by sitemap alternate links & share links)
- *   2. Stored user preference (localStorage)
- *   3. Browser language (navigator.language)
- *   4. Default → 'en'
+ *   1. Locale prefix in the URL path (/zh/..., /ja/...) — public pages
+ *   2. ?lang= URL query parameter (legacy share links; the router rewrites
+ *      these to the prefixed path)
+ *   3. Stored user preference (localStorage)
+ *   4. Browser language (navigator.language)
+ *   5. Default → 'en'
  *
- * When a ?lang= param is present it is also written to localStorage so the
+ * An explicit URL locale (1 or 2) is also written to localStorage so the
  * user's preference is remembered on subsequent visits.
  */
 function detectLocale(): string {
-  const urlLang = new URLSearchParams(window.location.search).get('lang')
+  const pathLang = window.location.pathname.split('/')[1]
+  const urlLang = PREFIXED_LOCALES.includes(pathLang as (typeof PREFIXED_LOCALES)[number])
+    ? pathLang
+    : new URLSearchParams(window.location.search).get('lang')
   if (urlLang && supportedLocales.includes(urlLang)) {
     localStorage.setItem('app-language', urlLang)
-    document.documentElement.lang = urlLang
     return urlLang
   }
   const stored = localStorage.getItem('app-language')
@@ -57,9 +61,12 @@ function detectLocale(): string {
   return supportedLocales.includes(browser) ? browser : 'en'
 }
 
+const initialLocale = detectLocale()
+document.documentElement.lang = initialLocale
+
 export const i18n = createI18n({
   legacy: false,
-  locale: detectLocale(),
+  locale: initialLocale,
   fallbackLocale: 'en',
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   messages: messages as any,
@@ -69,9 +76,8 @@ export const i18n = createI18n({
 
 /** Switch language, persist the choice, and update the document lang attribute. */
 export function changeLanguage(locale: string): void {
-  if (!supportedLocales.includes(locale)) return
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  i18n.global.locale = locale as any
+  if (!supportedLocales.includes(locale)) return // legacy: false → `locale` is a ref
+  ;(i18n.global.locale as unknown as { value: string }).value = locale
   localStorage.setItem('app-language', locale)
   document.documentElement.lang = locale
 }
