@@ -69,7 +69,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getArticlesByLocale } from '@/articles/articles'
-import { useSeo, SITE_URL } from '@/composables/useSeo'
+import { useSeo, siteUrl } from '@/composables/useSeo'
 
 const { t, locale } = useI18n()
 
@@ -105,7 +105,7 @@ useSeo(() => {
     itemListElement: articles.value.map((a, i) => ({
       '@type': 'ListItem',
       position: i + 1,
-      url: `${SITE_URL}/article/${a.slug}`,
+      url: siteUrl(`/article/${a.slug}`, locale.value),
       name: a.title,
     })),
   }

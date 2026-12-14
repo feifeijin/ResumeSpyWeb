@@ -179,7 +179,7 @@ useSeo(() => {
   }
 
   const article_ = a as ArticleWithContent
-  const url = siteUrl(path)
+  const url = siteUrl(path, locale.value)
 
   const articleSchema = {
     '@context': 'https://schema.org',
@@ -209,12 +209,12 @@ useSeo(() => {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: t('navigation.home'), item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 1, name: t('navigation.home'), item: siteUrl('/', locale.value) },
       {
         '@type': 'ListItem',
         position: 2,
         name: t('articles.backToArticles'),
-        item: `${SITE_URL}/articles`,
+        item: siteUrl('/articles', locale.value),
       },
       { '@type': 'ListItem', position: 3, name: article_.title, item: url },
     ],

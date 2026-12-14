@@ -1,5 +1,13 @@
 import { watchEffect, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
+import {
+  DEFAULT_LOCALE,
+  LOCALE_HREFLANG,
+  OG_LOCALE,
+  URL_LOCALES,
+  isUrlLocale,
+  localePath,
+} from '@/utils/locale-path'
 
 /**
  * Centralized SEO injection: title, description, canonical, robots,
@@ -16,27 +24,20 @@ export const SITE_URL =
 
 export const DEFAULT_TITLE = 'ResumeSpy — Your Dossier. Your Story.'
 
-const LOCALE_HREFLANG: Record<string, string> = {
-  en: 'en',
-  zh: 'zh-Hans',
-  ja: 'ja',
-}
-
-const OG_LOCALE: Record<string, string> = {
-  en: 'en_US',
-  zh: 'zh_CN',
-  ja: 'ja_JP',
-}
-
-const SUPPORTED_LOCALES = Object.keys(LOCALE_HREFLANG)
-
 export interface SeoOptions {
   title: string
   description: string
-  /** Path-only canonical (e.g. "/articles"). Falls back to the current route path. */
+  /**
+   * Locale-neutral path (e.g. "/articles"). On localized routes the locale
+   * prefix is added automatically ("/zh/articles"). Falls back to the
+   * current route path.
+   */
   canonicalPath?: string
   robots?: string
-  /** Locale-specific page (alternates point to ?lang=...). Defaults to true. */
+  /**
+   * Emit hreflang alternates (/, /zh/…, /ja/…). Defaults to true on routes
+   * with `meta.localized`, false elsewhere.
+   */
   localized?: boolean
   ogType?: 'website' | 'article'
   ogImage?: string
@@ -53,7 +54,11 @@ export interface SeoOptions {
 const SEO_ATTR = 'data-seo'
 
 function clearInjected(scopeId: string) {
-  document.head.querySelectorAll(`[${SEO_ATTR}="${scopeId}"]`).forEach((el) => el.remove())
+  // "static" = tags baked into the HTML at build time (index.html / prerender);
+  // once a view takes over they would only duplicate or contradict it.
+  document.head
+    .querySelectorAll(`[${SEO_ATTR}="${scopeId}"], [${SEO_ATTR}="static"]`)
+    .forEach((el) => el.remove())
 }
 
 function setMeta(scopeId: string, attr: 'name' | 'property', key: string, content: string) {
@@ -95,8 +100,11 @@ export function useSeo(getOptions: () => SeoOptions) {
     document.title = opts.title || DEFAULT_TITLE
     clearInjected(scopeId)
 
-    const path = opts.canonicalPath ?? route.path
-    const canonical = `${SITE_URL}${path}`
+    const routeIsLocalized = route.meta.localized === true
+    const urlLocale =
+      routeIsLocalized && isUrlLocale(route.params.locale) ? route.params.locale : DEFAULT_LOCALE
+    const basePath = opts.canonicalPath ?? route.path
+    const canonical = `${SITE_URL}${routeIsLocalized ? localePath(basePath, urlLocale) : basePath}`
 
     setMeta(scopeId, 'name', 'description', opts.description)
     setMeta(scopeId, 'name', 'robots', opts.robots ?? 'index,follow')
@@ -105,15 +113,15 @@ export function useSeo(getOptions: () => SeoOptions) {
     setLink(scopeId, 'canonical', canonical)
 
     // hreflang alternates (only for localized pages)
-    if (opts.localized !== false) {
-      for (const code of SUPPORTED_LOCALES) {
-        const href =
-          code === 'en'
-            ? canonical
-            : `${canonical}${canonical.includes('?') ? '&' : '?'}lang=${code}`
-        setLink(scopeId, 'alternate', href, { hreflang: LOCALE_HREFLANG[code] })
+    if (opts.localized ?? routeIsLocalized) {
+      for (const code of URL_LOCALES) {
+        setLink(scopeId, 'alternate', `${SITE_URL}${localePath(basePath, code)}`, {
+          hreflang: LOCALE_HREFLANG[code],
+        })
       }
-      setLink(scopeId, 'alternate', canonical, { hreflang: 'x-default' })
+      setLink(scopeId, 'alternate', `${SITE_URL}${localePath(basePath, DEFAULT_LOCALE)}`, {
+        hreflang: 'x-default',
+      })
     }
 
     // Open Graph
@@ -123,11 +131,16 @@ export function useSeo(getOptions: () => SeoOptions) {
     setMeta(scopeId, 'property', 'og:description', opts.description)
     setMeta(scopeId, 'property', 'og:url', canonical)
     setMeta(scopeId, 'property', 'og:image', opts.ogImage ?? `${SITE_URL}/og-image.png`)
-    if (opts.locale) setMeta(scopeId, 'property', 'og:locale', OG_LOCALE[opts.locale] ?? 'en_US')
+    if (opts.locale)
+      setMeta(
+        scopeId,
+        'property',
+        'og:locale',
+        isUrlLocale(opts.locale) ? OG_LOCALE[opts.locale] : 'en_US',
+      )
     if (opts.publishedTime)
       setMeta(scopeId, 'property', 'article:published_time', opts.publishedTime)
-    if (opts.modifiedTime)
-      setMeta(scopeId, 'property', 'article:modified_time', opts.modifiedTime)
+    if (opts.modifiedTime) setMeta(scopeId, 'property', 'article:modified_time', opts.modifiedTime)
     if (opts.author && opts.ogType === 'article')
       setMeta(scopeId, 'property', 'article:author', opts.author)
     for (const tag of opts.tags ?? []) setMeta(scopeId, 'property', 'article:tag', tag)
@@ -147,6 +160,7 @@ export function useSeo(getOptions: () => SeoOptions) {
   })
 }
 
-export function siteUrl(path: string): string {
-  return `${SITE_URL}${path}`
+/** Absolute URL; pass a locale to get that language's public page URL. */
+export function siteUrl(path: string, locale?: string): string {
+  return `${SITE_URL}${locale ? localePath(path, locale) : path}`
 }

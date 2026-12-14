@@ -18,28 +18,42 @@ import { useAuthStore } from '@/stores/auth'
 import { getSafeRedirect } from '@/utils/safe-redirect'
 import { useServiceStatusStore } from '@/stores/serviceStatus'
 import { trackPageview } from '@/lib/analytics'
+import i18n, { changeLanguage } from '@/i18n'
+import { DEFAULT_LOCALE, isUrlLocale, localePath } from '@/utils/locale-path'
+
+/**
+ * Public, indexable pages are served at "/<path>" (English) and
+ * "/zh/<path>", "/ja/<path>". The optional `locale` param keeps a single
+ * route record (and route name) per page; named navigation reuses the
+ * current `locale` param automatically.
+ */
+const L = '/:locale(zh|ja)?'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
-      path: '/',
+      path: L,
       name: 'home',
+      meta: { localized: true },
       component: HomeView,
     },
     {
-      path: '/articles',
+      path: `${L}/articles`,
       name: 'articles',
+      meta: { localized: true },
       component: ArticlesIndexView,
     },
     {
-      path: '/article/:slug',
+      path: `${L}/article/:slug`,
       name: 'article',
+      meta: { localized: true },
       component: ArticleView,
     },
     {
-      path: '/faq',
+      path: `${L}/faq`,
       name: 'faq',
+      meta: { localized: true },
       component: FaqView,
     },
     {
@@ -70,18 +84,21 @@ const router = createRouter({
       meta: { requiresGuest: true },
     },
     {
-      path: '/privacy',
+      path: `${L}/privacy`,
       name: 'privacy',
+      meta: { localized: true },
       component: PrivacyView,
     },
     {
-      path: '/terms',
+      path: `${L}/terms`,
       name: 'terms',
+      meta: { localized: true },
       component: TermsView,
     },
     {
-      path: '/commercial-transactions',
+      path: `${L}/commercial-transactions`,
       name: 'commercial-transactions',
+      meta: { localized: true },
       component: CommercialTransactionsView,
     },
     {
@@ -118,6 +135,36 @@ router.onError((err) => {
 // SPA pageview tracking — afterEach only fires on successful navigations.
 router.afterEach((to) => {
   trackPageview(to.fullPath)
+})
+
+// Keep the URL locale prefix and the UI language in sync on public pages.
+router.beforeEach((to) => {
+  if (!to.meta.localized) return true
+
+  const pathLocale =
+    typeof to.params.locale === 'string' && to.params.locale ? to.params.locale : DEFAULT_LOCALE
+
+  // Legacy ?lang=xx links → canonical prefixed path.
+  if (typeof to.query.lang === 'string') {
+    const query = { ...to.query }
+    delete query.lang
+    const target = isUrlLocale(to.query.lang) ? to.query.lang : pathLocale
+    return { path: localePath(to.path, target), query, hash: to.hash, replace: true }
+  }
+
+  // A prefixed URL is explicit: it decides the UI language.
+  if (pathLocale !== DEFAULT_LOCALE) {
+    if (i18n.global.locale.value !== pathLocale) changeLanguage(pathLocale)
+    return true
+  }
+
+  // Unprefixed path while the UI is in another language (stored preference
+  // on first load, or an internal link written as "/articles") → prefixed path.
+  const uiLocale = i18n.global.locale.value
+  if (uiLocale !== DEFAULT_LOCALE && isUrlLocale(uiLocale)) {
+    return { path: localePath(to.path, uiLocale), query: to.query, hash: to.hash, replace: true }
+  }
+  return true
 })
 
 router.beforeEach((to, from, next) => {
