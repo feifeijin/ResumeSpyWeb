@@ -2,7 +2,7 @@ name: CD - Deployment Notification
 
 on:
   push:
-    branches: [main]
+    branches: [master]
 
 jobs:
   notify:
