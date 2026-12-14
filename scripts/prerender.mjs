@@ -12,7 +12,7 @@
  *
  * plus two shells without page content:
  *
- *   dist/spa.html  → app routes (/myspy, /create, /auth …) via vercel.json rewrites
+ *   dist/spa.html  → app routes (/myspy, /create, /auth …) via vercel.json rewrites (destination "/spa": cleanUrls hides .html)
  *   dist/404.html  → everything else; Vercel serves it with HTTP 404
  *
  * Vercel serves "/articles" from "articles.html" because of `cleanUrls`.
