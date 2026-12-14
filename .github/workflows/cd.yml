@@ -16,7 +16,7 @@ jobs:
       - name: Health check Vercel
         id: hc
         run: |
-          if curl -fsS --max-time 15 "${{ vars.VERCEL_PROD_URL }}" > /dev/null 2>&1; then
+          if curl -fsS --max-time 15 "${{ vars.VERCEL_PROD_URL || 'https://resumespy.feifeijin.com' }}" > /dev/null 2>&1; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
@@ -27,7 +27,7 @@ jobs:
         run: |
           curl -fsS -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
             -H "Content-Type: application/json" \
-            -d "{\"chat_id\":\"${{ secrets.TELEGRAM_CHAT_ID }}\",\"text\":\"✅ Frontend deployed to Vercel\n${{ vars.VERCEL_PROD_URL }}\nCommit: ${{ github.sha }}\nBy: ${{ github.actor }}\"}"
+            -d "{\"chat_id\":\"${{ secrets.TELEGRAM_CHAT_ID }}\",\"text\":\"✅ Frontend deployed to Vercel\n${{ vars.VERCEL_PROD_URL || 'https://resumespy.feifeijin.com' }}\nCommit: ${{ github.sha }}\nBy: ${{ github.actor }}\"}"
 
       - name: Notify Telegram (failure)
         if: steps.hc.outputs.ok == 'false'
