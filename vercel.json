@@ -12,13 +12,13 @@
     { "source": "/article/:slug", "has": [{ "type": "query", "key": "lang", "value": "(?<lang>zh|ja)" }], "destination": "/:lang/article/:slug", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/myspy", "destination": "/spa.html" },
-    { "source": "/create", "destination": "/spa.html" },
-    { "source": "/auth", "destination": "/spa.html" },
-    { "source": "/auth/magic", "destination": "/spa.html" },
-    { "source": "/tools", "destination": "/spa.html" },
-    { "source": "/maintenance", "destination": "/spa.html" },
-    { "source": "/service-unavailable", "destination": "/spa.html" }
+    { "source": "/myspy", "destination": "/spa" },
+    { "source": "/create", "destination": "/spa" },
+    { "source": "/auth", "destination": "/spa" },
+    { "source": "/auth/magic", "destination": "/spa" },
+    { "source": "/tools", "destination": "/spa" },
+    { "source": "/maintenance", "destination": "/spa" },
+    { "source": "/service-unavailable", "destination": "/spa" }
   ],
   "headers": [
     {
